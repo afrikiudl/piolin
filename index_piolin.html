@@ -1,0 +1,483 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Piolín - Caída Libre entre Nubes</title>
+
+  <style>
+    body {
+      margin: 0;
+      font-family: system-ui, sans-serif;
+      color: white;
+      overflow-x: hidden;
+      /* Gradiente de cielo profundo simulando altura */
+      background: linear-gradient(to bottom, #041830 0%, #0a4d7a 50%, #14b8f8 100%);
+      background-attachment: fixed;
+    }
+
+    .contenedor {
+      position: relative;
+      height: 800vh; /* Altura extendida para scroll largo */
+      background: transparent;
+    }
+
+    h1 {
+      position: fixed;
+      top: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      font-size: 2rem;
+      text-shadow: 0 0 10px #00ffff, 0 0 20px #00ffff;
+      pointer-events: none;
+    }
+
+    /* Contenedor fijo donde ocurre toda la animación */
+    .contenedor_animacion {
+      position: relative;
+      width: 100%;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* 
+    PÁJARO (BIRD):
+    - Posición FIJA en el centro vertical de la pantalla (45vh)
+    - Se mantiene SIEMPRE visible hasta el final
+    - Su ESCALA disminuye para simular que se aleja
+    */
+    .bird {
+      position: fixed; /* FIXED para mantenerlo siempre en pantalla */
+      top: 45vh; /* Posición vertical centrada */
+      left: 50%;
+      transform: translateX(-50%);
+      width: 200px;
+      height: auto;
+      filter: drop-shadow(0 0 20px rgba(0, 255, 255, 0.6));
+      z-index: 15; /* Por encima de las nubes */
+      will-change: transform, opacity; /* Optimización de rendimiento */
+    }
+
+    /* 
+    NUBES:
+    - Comienzan ocultas (opacity: 0)
+    - Posiciones iniciales fuera de la pantalla (top negativo)
+    - Se animarán con GSAP para crear efecto de túnel
+    */
+    .nube {
+      position: absolute;
+      width: 230px;
+      height: auto;
+      opacity: 0;
+      filter: drop-shadow(0 0 25px rgba(255, 255, 255, 0.5));
+      will-change: transform, opacity;
+      pointer-events: none;
+    }
+
+    /* Posicionamiento estratégico: alternando izquierda/derecha */
+    .nube1  { left: 15%; top: -20%; }
+    .nube2  { right: 10%; top: -15%; }
+    .nube3  { left: 25%; top: -10%; }
+    .nube4  { right: 20%; top: -5%; }
+    .nube5  { left: 10%; top: 0%; }
+    .nube6  { right: 25%; top: 5%; }
+    .nube7  { left: 20%; top: 10%; }
+    .nube8  { right: 15%; top: 15%; }
+    .nube9  { left: 30%; top: 20%; }
+    .nube10 { right: 10%; top: 25%; }
+    .nube11 { left: 10%; top: 30%; }
+    .nube12 { right: 20%; top: 35%; }
+    .nube13 { left: 25%; top: 40%; }
+    .nube14 { right: 25%; top: 45%; }
+    .nube15 { left: 15%; top: 50%; }
+    .nube16 { right: 15%; top: 55%; }
+
+    /* Contenedor para sistema de partículas */
+    .particulas {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 5;
+      opacity: 0;
+    }
+
+    /* Estilo individual de cada partícula (polvo/aire) */
+    .particula {
+      position: absolute;
+      width: 4px;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.6);
+      border-radius: 50%;
+      filter: blur(1px);
+    }
+
+    /* 
+    EXPLOSIÓN:
+    - Comienza completamente oculta (opacity: 0, scale: 0)
+    - Aparece SOLO cuando el pájaro desaparece (al final del scroll)
+    - Posicionada en el centro de la pantalla
+    */
+    .explosion {
+      position: fixed;
+      top: 45%;
+      left: 37%;
+      transform: translate(-50%, -50%);
+      width: 400px;
+      height: auto;
+      opacity: 0; /* Invisible al inicio */
+      scale: 0; /* Tamaño 0 al inicio */
+      z-index: 20; /* Por encima de todo */
+      filter: drop-shadow(0 0 40px rgba(255, 100, 0, 0.9));
+      pointer-events: none;
+    }
+  </style>
+</head>
+
+<body>
+  <section class="contenedor">
+    <h1>Piolín en Caída Libre </h1>
+
+    <div class="contenedor_animacion">
+      <!-- PÁJARO: Permanece fijo en pantalla, se hace cada vez más pequeño -->
+      <img class="bird" src="img/bird.png" alt="Pájaro cayendo entre nubes" />
+
+      <!-- SISTEMA DE PARTÍCULAS: Simulación de aire/polvo durante la caída -->
+      <div class="particulas" id="particulas"></div>
+
+      <!-- EXPLOSIÓN: Aparece SOLO al final cuando el pájaro desaparece -->
+      <img class="explosion" src="img/explosion.png" alt="Explosión final" />
+
+      <!-- NUBES: Aparecerán y desaparecerán creando efecto túnel -->
+      <img class="nube nube1" src="img/nube1.png" alt="Nube 1" />
+      <img class="nube nube2" src="img/nube2.png" alt="Nube 2" />
+      <img class="nube nube3" src="img/nube3.png" alt="Nube 3" />
+      <img class="nube nube4" src="img/nube4.png" alt="Nube 4" />
+      <img class="nube nube5" src="img/nube5.png" alt="Nube 5" />
+      <img class="nube nube6" src="img/nube6.png" alt="Nube 6" />
+      <img class="nube nube7" src="img/nube7.png" alt="Nube 7" />
+      <img class="nube nube8" src="img/nube8.png" alt="Nube 8" />
+      <img class="nube nube9" src="img/nube9.png" alt="Nube 9" />
+      <img class="nube nube10" src="img/nube10.png" alt="Nube 10" />
+      <img class="nube nube11" src="img/nube11.png" alt="Nube 11" />
+      <img class="nube nube12" src="img/nube12.png" alt="Nube 12" />
+      <img class="nube nube13" src="img/nube13.png" alt="Nube 13" />
+      <img class="nube nube14" src="img/nube14.png" alt="Nube 14" />
+      <img class="nube nube15" src="img/nube15.png" alt="Nube 15" />
+      <img class="nube nube16" src="img/nube16.png" alt="Nube 16" />
+    </div>
+  </section>
+
+  <!-- GSAP: Librería de animación -->
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/gsap.min.js"></script>
+  <!-- ScrollTrigger: Plugin para animaciones basadas en scroll -->
+  <script src="https://cdn.jsdelivr.net/npm/gsap@3.12.5/dist/ScrollTrigger.min.js"></script>
+
+  <script>
+    // ========================================
+    // REGISTRO DE PLUGIN
+    // ========================================
+    gsap.registerPlugin(ScrollTrigger);
+
+    // ========================================
+    // 🎬 TIMELINE PRINCIPAL - PÁJARO + EXPLOSIÓN
+    // ========================================
+    /*
+    ESTRUCTURA COMPLETA:
+    1. Pájaro se reduce en 10 pasos (scale: 1 → 0.05)
+    2. Pájaro desaparece completamente (opacity: 0)
+    3. Explosión aparece con rebote (scale: 0 → 1.8)
+    4. Explosión pulsa 2 veces (efecto dramático)
+    */
+    const tlPrincipal = gsap.timeline({
+      scrollTrigger: {
+        trigger: ".contenedor",
+        start: "top top",
+        end: "bottom bottom",
+        scrub: 1.5, // Animación suave sincronizada con scroll
+        pin: ".contenedor_animacion",
+        // markers: true // Descomentar para debug visual
+      }
+    });
+
+    // ========================================
+    // 🐦 FASE 1: REDUCCIÓN PROGRESIVA (10 PASOS)
+    // ========================================
+    /*
+    IMPORTANTE: Usamos solo "x" y "scale" aquí
+    NO tocamos "rotation" para evitar conflictos con la animación de aleteo
+    
+    El pájaro se mantiene centrado pero se hace cada vez más pequeño
+    Esto crea la ilusión de que se aleja mientras las nubes se acercan
+    */
+    tlPrincipal
+      // PASO 1: 100% → 92%
+      .to(".bird", {
+        x: "3vw",
+        scale: 0.92,
+        ease: "power1.inOut",
+        duration: 1.5
+      })
+      // PASO 2: 92% → 82%
+      .to(".bird", {
+        x: "-2vw",
+        scale: 0.82,
+        ease: "power1.inOut",
+        duration: 1.5
+      })
+      // PASO 3: 82% → 72%
+      .to(".bird", {
+        x: "2.5vw",
+        scale: 0.72,
+        ease: "power1.inOut",
+        duration: 1.5
+      })
+      // PASO 4: 72% → 62%
+      .to(".bird", {
+        x: "-3vw",
+        scale: 0.62,
+        ease: "power1.inOut",
+        duration: 1.5
+      })
+      // PASO 5: 62% → 52%
+      .to(".bird", {
+        x: "1.5vw",
+        scale: 0.52,
+        ease: "power1.inOut",
+        duration: 1.5
+      })
+      // PASO 6: 52% → 42%
+      .to(".bird", {
+        x: "-2.5vw",
+        scale: 0.42,
+        ease: "power1.inOut",
+        duration: 1.5
+      })
+      // PASO 7: 42% → 32%
+      .to(".bird", {
+        x: "2vw",
+        scale: 0.32,
+        ease: "power1.inOut",
+        duration: 1.5
+      })
+      // PASO 8: 32% → 22%
+      .to(".bird", {
+        x: "-1.5vw",
+        scale: 0.22,
+        ease: "power1.inOut",
+        duration: 1.5
+      })
+      // PASO 9: 22% → 12%
+      .to(".bird", {
+        x: "1vw",
+        scale: 0.12,
+        ease: "power1.inOut",
+        duration: 1.5
+      })
+      // PASO 10: 12% → 5% (muy pequeño, empieza a desvanecerse)
+      .to(".bird", {
+        x: "0vw",
+        scale: 0.05,
+        opacity: 0.3, // Empieza a hacerse transparente
+        ease: "power2.in",
+        duration: 2
+      })
+
+      // ========================================
+      // 🐦 FASE 2: DESAPARICIÓN TOTAL
+      // ========================================
+      /*
+      El pájaro desaparece COMPLETAMENTE antes de la explosión
+      */
+      .to(".bird", {
+        opacity: 0, // Invisible totalmente
+        scale: 0.01, // Casi inexistente
+        duration: 0.5,
+        ease: "power2.in"
+      })
+
+      // ========================================
+      // 💥 FASE 3: APARICIÓN DE LA EXPLOSIÓN
+      // ========================================
+      /*
+      SINCRONIZACIÓN:
+      - "-=0.3" = empieza 0.3s ANTES de que termine la desaparición del pájaro
+      - Transición visual suave entre pájaro y explosión
+      */
+      .to(".explosion", {
+        scale: 0.4, // Crece desde 0 hasta 1.8x
+        opacity: 1, // Completamente visible
+        ease: "back.out(2)", // Rebote dramático
+        duration: 1
+      }, "-=0.3") // Solapa con la desaparición del pájaro
+
+      // ========================================
+      // 💥 FASE 4: PULSACIÓN DE LA EXPLOSIÓN
+      // ========================================
+      /*
+      Añade dinamismo con 2 pulsaciones
+      */
+      .to(".explosion", {
+        scale: 0.8, // Crece un poco más
+        duration: 0.4,
+        ease: "power1.inOut"
+      })
+      .to(".explosion", {
+        scale: 0.7, // Vuelve al tamaño anterior
+        duration: 0.4,
+        ease: "power1.inOut"
+      });
+
+    // ========================================
+    // ☁️ ANIMACIÓN DE NUBES - EFECTO TÚNEL 3D
+    // ========================================
+    const nubes = gsap.utils.toArray(".nube");
+    
+    nubes.forEach((nube, i) => {
+      const startX = Math.random() > 0.5 ? -100 : 100;
+      const randomDelay = i * 0.15;
+      
+      const tlNube = gsap.timeline({
+        scrollTrigger: {
+          trigger: ".contenedor",
+          start: `${i * 5}% top`,
+          end: `${(i * 5) + 30}% bottom`,
+          scrub: 1,
+        }
+      });
+
+      tlNube.fromTo(nube, 
+        {
+          scale: 0.3,
+          opacity: 0,
+          y: "-30vh",
+          x: startX * 0.5,
+          filter: "blur(8px) drop-shadow(0 0 15px rgba(255,255,255,0.3))"
+        },
+        {
+          scale: 0.6,
+          opacity: 0.6,
+          y: "-10vh",
+          x: startX * 0.3,
+          filter: "blur(4px) drop-shadow(0 0 20px rgba(255,255,255,0.4))",
+          duration: 1,
+          ease: "power2.out"
+        }
+      )
+      .to(nube, {
+        scale: 1.1,
+        opacity: 1,
+        y: "20vh",
+        x: 0,
+        filter: "blur(0px) drop-shadow(0 0 25px rgba(255,255,255,0.5))",
+        duration: 1.5,
+        ease: "power1.inOut"
+      })
+      .to(nube, {
+        scale: 1.4,
+        opacity: 0.9,
+        y: "50vh",
+        filter: "drop-shadow(0 0 30px rgba(255,255,255,0.6))",
+        duration: 1,
+        ease: "power1.in"
+      })
+      .to(nube, {
+        scale: 2,
+        opacity: 0,
+        y: "100vh",
+        x: startX * -0.3,
+        filter: "blur(6px) drop-shadow(0 0 20px rgba(255,255,255,0.3))",
+        duration: 1,
+        ease: "power2.in"
+      });
+
+      // Movimiento flotante continuo
+      gsap.to(nube, {
+        x: `+=${15 + Math.random() * 10}`,
+        y: `+=${8 + Math.random() * 8}`,
+        rotation: Math.random() * 5 - 2.5,
+        repeat: -1,
+        yoyo: true,
+        duration: 3 + Math.random() * 2,
+        ease: "sine.inOut",
+        delay: randomDelay
+      });
+    });
+
+    // ========================================
+    // ✨ SISTEMA DE PARTÍCULAS
+    // ========================================
+    function crearParticulas() {
+      const contenedor = document.getElementById('particulas');
+      
+      for (let i = 0; i < 30; i++) {
+        const particula = document.createElement('div');
+        particula.classList.add('particula');
+        particula.style.left = `${Math.random() * 100}%`;
+        particula.style.top = `${Math.random() * 100}%`;
+        contenedor.appendChild(particula);
+
+        gsap.to(particula, {
+          y: "100vh",
+          x: `+=${Math.random() * 100 - 50}`,
+          opacity: 0,
+          duration: 3 + Math.random() * 3,
+          repeat: -1,
+          delay: Math.random() * 2,
+          ease: "none"
+        });
+      }
+    }
+
+    ScrollTrigger.create({
+      trigger: ".contenedor",
+      start: "10% top",
+      onEnter: () => {
+        gsap.to(".particulas", { opacity: 0.4, duration: 1 });
+        crearParticulas();
+      }
+    });
+
+    // ========================================
+    // 🎯 ANIMACIÓN DE ALETEO DEL PÁJARO (CORREGIDA)
+    // ========================================
+    /*
+    ⚠️ SOLUCIÓN AL CONFLICTO:
+    - SOLO modifica "rotation" (NO scale)
+    - Esto permite que tlPrincipal controle "scale" sin interferencias
+    - El aleteo ahora es solo un movimiento de rotación sutil
+    
+    ANTES (CAUSABA CONFLICTO):
+    gsap.to(".bird", {
+      scale: "+=0.03",  // ❌ Interfería con la reducción
+      rotation: "+=3",
+      ...
+    });
+    
+    AHORA (FUNCIONA):
+    Solo rota ligeramente sin tocar scale
+    */
+    gsap.to(".bird", {
+      rotation: "+=4", // Solo rotación (aleteo sutil)
+      repeat: -1,
+      yoyo: true,
+      duration: 0.5,
+      ease: "sine.inOut"
+    });
+
+    // ========================================
+    // 📊 DEBUG: PROGRESO EN CONSOLA
+    // ========================================
+    ScrollTrigger.create({
+      trigger: ".contenedor",
+      start: "top top",
+      end: "bottom bottom",
+      onUpdate: (self) => {
+        console.log(`📊 Progreso: ${(self.progress * 100).toFixed(0)}%`);
+      }
+    });
+
+  </script>
+</body>
+</html>
